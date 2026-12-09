@@ -221,7 +221,9 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
-          hdiutil create -volname "MTProxy Checker" -srcfolder "MTProxy Checker.app" \
+          hdiutil create -size 256m \
+            -volname "MTProxy Checker" \
+            -srcfolder "MTProxy Checker.app" \
             -ov -format UDZO \
             "dist/mtproxy-checker-gui_${VERSION}_darwin_${{ matrix.arch }}.dmg"
 
@@ -252,6 +254,22 @@ jobs:
       - uses: actions/setup-go@v7
         with:
           go-version: stable
+
+      - name: Install ARM64 gcc toolchain (llvm-mingw)
+        if: ${{ matrix.arch == 'arm64' }}
+        shell: pwsh
+        run: |
+          $version = "20261202"
+          $zip = "llvm-mingw-${version}-ucrt-aarch64.zip"
+          $url = "https://github.com/mstorsjo/llvm-mingw/releases/download/${version}/${zip}"
+          Invoke-WebRequest -Uri $url -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $env:RUNNER_TEMP
+          $toolchain = Join-Path $env:RUNNER_TEMP "llvm-mingw-${version}-ucrt-aarch64"
+          $gcc = Join-Path $toolchain "bin\aarch64-w64-mingw32-gcc.exe"
+          if (-not (Test-Path $gcc)) { throw "aarch64 gcc not found at $gcc" }
+          & $gcc --version
+          echo "CC=$gcc" >> $env:GITHUB_ENV
+          echo "$toolchain\bin" >> $env:GITHUB_PATH
 
       - name: Build
         shell: bash
