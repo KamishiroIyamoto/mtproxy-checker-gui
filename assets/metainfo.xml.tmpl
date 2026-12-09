@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.KamishiroIyamoto.mtproxy-checker-gui</id>
+
+  <name>MTProxy Checker</name>
+  <summary>A Go application that checks which MTProto proxies in a list actually work</summary>
+
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+
+  <developer id="io.github.kamishiroiyamoto">
+    <name>KamishiroIyamoto</name>
+  </developer>
+
+  <icon type="stock">io.github.KamishiroIyamoto.mtproxy-checker-gui</icon>
+
+  <provides>
+    <binary>mtproxy-checker-gui</binary>
+  </provides>
+
+  <url type="homepage">https://github.com/KamishiroIyamoto/mtproxy-checker-gui</url>
+  <url type="bugtracker">https://github.com/KamishiroIyamoto/mtproxy-checker-gui/issues</url>
+
+  <description>
+    <p>A Go application that checks which MTProto proxies in a list actually work.</p>
+    <p>It performs a real MTProto handshake through each proxy using <a href="https://github.com/gotd/td">gotd/td</a>, so a proxy is reported as working only if it can relay a real Telegram request.</p>
+    <p>The same engine powers both the <a href="https://github.com/KamishiroIyamoto/mtproxy-checker">CLI</a>. and this GUI - see <a href="https://github.com/KamishiroIyamoto/mtproxy-checker-core">MTProxy Checker Core</a>.</p>
+  </description>
+
+  <screenshots>
+    <screenshot type="default">
+      <image>https://raw.githubusercontent.com/KamishiroIyamoto/mtproxy-checker-gui/main/assets/Screenshot Default.jpg</image>
+      <caption>The result of checking a list of MTProto proxies</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/KamishiroIyamoto/mtproxy-checker-gui/main/assets/Screenshot Working.jpg</image>
+      <caption>Checking a list of MTProto proxies</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/KamishiroIyamoto/mtproxy-checker-gui/main/assets/Screenshot Local list.jpg</image>
+      <caption>Checking a local list of MTProto proxies</caption>
+    </screenshot>
+    <screenshot>
+      <image>https://raw.githubusercontent.com/KamishiroIyamoto/mtproxy-checker-gui/main/assets/Screenshot Single.jpg</image>
+      <caption>Checking a single MTProto proxies</caption>
+    </screenshot>
+  </screenshots>
+
+  <categories>
+    <category>Network</category>
+    <category>Utility</category>
+    <category>Accessibility</category>
+  </categories>
+
+  <keywords>
+    <keyword>mtproto</keyword>
+    <keyword>proxy</keyword>
+    <keyword>checker</keyword>
+    <keyword>telegram</keyword>
+  </keywords>
+
+  <content_rating type="oars-1.1"/>
+
+  <releases>
+    <release version="${VERSION}" date="${DATE}">
+      <url type="details">${RELEASE_URL}</url>
+    </release>
+  </releases>
+</component>

@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=MTProxy Checker
+GenericName=MTProto Proxy Checker
+Comment=A Go application that checks which MTProto proxies in a list actually work
+Exec=mtproxy-checker-gui
+Icon=io.github.KamishiroIyamoto.mtproxy-checker-gui
+Terminal=false
+Type=Application
+Categories=Network;Utility;
+Keywords=mtproto;proxy;telegram;checker;network;
+StartupWMClass=io.github.KamishiroIyamoto.mtproxy-checker-gui

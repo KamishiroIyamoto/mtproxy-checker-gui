@@ -1,0 +1,32 @@
+app-id: io.github.KamishiroIyamoto.mtproxy-checker-gui
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.golang
+command: mtproxy-checker-gui
+finish-args:
+  - --share=network
+  - --share=ipc
+  - --socket=x11
+  - --socket=wayland
+  - --device=dri
+  - --filesystem=home
+  - --filesystem=xdg-download
+modules:
+  - name: mtproxy-checker-gui
+    buildsystem: simple
+    build-options:
+      append-path: /usr/lib/sdk/golang/bin
+      env:
+        CGO_ENABLED: "1"
+        GOFLAGS: "-mod=vendor"
+    build-commands:
+      - go build -trimpath -ldflags "-s -w -X main.version=$(cat VERSION)" -o mtproxy-checker-gui .
+      - install -Dm755 mtproxy-checker-gui /app/bin/mtproxy-checker-gui
+      - install -Dm644 assets/icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+      - install -Dm644 packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop /app/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+      - install -Dm644 flatpak/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml /app/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml
+    sources:
+      - type: archive
+        path: mtproxy-checker-gui-vendored.tar.gz

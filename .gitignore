@@ -1,0 +1,11 @@
+/dist/
+*.exe
+*.app
+*.apk
+*.dmg
+*.msix
+*.tar.gz
+*.zip
+*.flatpak
+*.AppImage
+*.part

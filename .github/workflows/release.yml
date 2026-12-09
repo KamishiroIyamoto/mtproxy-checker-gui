@@ -1,0 +1,610 @@
+name: release
+
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+
+env:
+  APP_ID: io.github.KamishiroIyamoto.mtproxy-checker-gui
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Install Fyne build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libgl1-mesa-dev xorg-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols
+
+      - name: go vet
+        run: go vet ./...
+
+      - name: golangci-lint
+        uses: golangci/golangci-lint-action@v8
+        with:
+          version: latest
+
+  build-linux:
+    name: Linux ${{ matrix.arch }}
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config \
+            libgl1-mesa-dev xorg-dev \
+            libwayland-dev libxkbcommon-dev wayland-protocols
+
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          go build -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" \
+            -o mtproxy-checker-gui .
+
+      - name: Package .deb and .rpm
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          ARCH="${{ matrix.arch }}"
+          mkdir -p dist
+
+          echo 'deb [trusted=yes] https://repo.goreleaser.com/apt/ /' | sudo tee /etc/apt/sources.list.d/goreleaser.list
+          sudo apt update
+          sudo apt install -y nfpm
+
+          cat > nfpm.yaml <<EOF
+          name: mtproxy-checker-gui
+          arch: ${ARCH}
+          platform: linux
+          version: ${VERSION}
+          section: utils
+          priority: optional
+          maintainer: KamishiroIyamoto
+          description: |
+            GUI for checking MTProto proxies.
+          vendor: KamishiroIyamoto
+          homepage: https://github.com/KamishiroIyamoto/mtproxy-checker-gui
+          license: MIT
+          contents:
+            - src: ./mtproxy-checker-gui
+              dst: /usr/bin/mtproxy-checker-gui
+            - src: ./packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+              dst: /usr/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+            - src: ./assets/icon-256.png
+              dst: /usr/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+          EOF
+
+          nfpm package -f nfpm.yaml -p deb -t dist/
+          nfpm package -f nfpm.yaml -p rpm -t dist/
+
+      - name: Package .tar.gz
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          tar -czf "dist/mtproxy-checker-gui_${VERSION}_linux_${{ matrix.arch }}.tar.gz" mtproxy-checker-gui
+
+      - name: Install appimagetool
+        run: |
+          set -euo pipefail
+          ARCH="${{ matrix.arch }}"
+          if [ "$ARCH" = "amd64" ]; then TOOL_ARCH="x86_64"; else TOOL_ARCH="aarch64"; fi
+          URL="https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${TOOL_ARCH}.AppImage"
+          curl -fsSL "$URL" -o appimagetool.AppImage
+          chmod +x appimagetool.AppImage
+          ./appimagetool.AppImage --appimage-extract > /dev/null
+          echo "APPIMAGETOOL_BIN=$PWD/squashfs-root/AppRun" >> $GITHUB_ENV
+
+      - name: Build AppImage
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          ARCH="${{ matrix.arch }}"
+          APPDIR="$RUNNER_TEMP/mtproxy-checker-gui.AppDir"
+          mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
+          cp mtproxy-checker-gui "$APPDIR/usr/bin/"
+          cp packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop "$APPDIR/"
+          cp assets/icon-256.png "$APPDIR/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
+
+          cat > "$APPDIR/AppRun" <<'EOF'
+          #!/bin/sh
+          HERE=$(dirname "$(readlink -f "$0")")
+          exec "$HERE/usr/bin/mtproxy-checker-gui" "$@"
+          EOF
+          chmod +x "$APPDIR/AppRun"
+
+          "$APPIMAGETOOL_BIN" --no-appstream "$APPDIR" \
+            "dist/mtproxy-checker-gui_${VERSION}_linux_${ARCH}.AppImage"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-linux-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-darwin:
+    name: macOS ${{ matrix.arch }}
+    needs: lint
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-13
+            arch: amd64
+          - runner: macos-14
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Build
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          go build -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" \
+            -o mtproxy-checker-gui .
+
+      - name: Package .tar.gz
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          mkdir -p dist
+          tar -czf "dist/mtproxy-checker-gui_${VERSION}_darwin_${{ matrix.arch }}.tar.gz" mtproxy-checker-gui
+
+      - name: Build .app bundle
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          APP_NAME="MTProxy Checker.app"
+          mkdir -p "$APP_NAME/Contents/MacOS" "$APP_NAME/Contents/Resources"
+          cp mtproxy-checker-gui "$APP_NAME/Contents/MacOS/"
+          cp assets/icon-256.png "$APP_NAME/Contents/Resources/icon.png"
+
+          cat > "$APP_NAME/Contents/Info.plist" <<EOF
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>CFBundleExecutable</key><string>mtproxy-checker-gui</string>
+            <key>CFBundleIdentifier</key><string>io.github.KamishiroIyamoto.mtproxy-checker-gui</string>
+            <key>CFBundleName</key><string>MTProxy Checker</string>
+            <key>CFBundleDisplayName</key><string>MTProxy Checker</string>
+            <key>CFBundleIconFile</key><string>icon.png</string>
+            <key>CFBundleVersion</key><string>${VERSION}</string>
+            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
+            <key>LSMinimumSystemVersion</key><string>11.0</string>
+            <key>NSHighResolutionCapable</key><true/>
+          </dict></plist>
+          EOF
+
+      - name: Build .dmg
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          hdiutil create -volname "MTProxy Checker" -srcfolder "MTProxy Checker.app" \
+            -ov -format UDZO \
+            "dist/mtproxy-checker-gui_${VERSION}_darwin_${{ matrix.arch }}.dmg"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-darwin-${{ matrix.arch }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-windows:
+    name: Windows amd64
+    needs: lint
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Build
+        shell: bash
+        env:
+          CGO_ENABLED: "1"
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          go build -trimpath \
+            -ldflags "-s -w -X main.version=${VERSION}" \
+            -o mtproxy-checker-gui.exe .
+
+      - name: Package .zip
+        shell: pwsh
+        run: |
+          $VERSION = "${{ github.ref_name }}" -replace '^v', ''
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          Compress-Archive -Path mtproxy-checker-gui.exe `
+            -DestinationPath "dist/mtproxy-checker-gui_${VERSION}_windows_amd64.zip"
+
+      - name: Build .msix
+        shell: pwsh
+        run: |
+          $VERSION = "${{ github.ref_name }}" -replace '^v', ''
+          $base = $VERSION.Split('-')[0]
+          $parts = $base.Split('.')
+          while ($parts.Length -lt 4) { $parts += "0" }
+          $MSIX_VERSION = $parts -join "."
+
+          $pkgDir = "msix"
+          New-Item -ItemType Directory -Force -Path "$pkgDir\Assets" | Out-Null
+          Copy-Item "mtproxy-checker-gui.exe" "$pkgDir\"
+          Copy-Item "assets\icon-256.png" "$pkgDir\Assets\icon.png"
+
+          $manifest = @"
+          <?xml version="1.0" encoding="utf-8"?>
+          <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10">
+            <Identity Name="io.github.KamishiroIyamoto.mtproxy-checker-gui"
+                      Publisher="CN=KamishiroIyamoto"
+                      Version="$MSIX_VERSION"
+                      ProcessorArchitecture="x64" />
+            <Properties>
+              <DisplayName>MTProxy Checker</DisplayName>
+              <PublisherDisplayName>KamishiroIyamoto</PublisherDisplayName>
+              <Logo>Assets\icon.png</Logo>
+            </Properties>
+            <Dependencies>
+              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
+            </Dependencies>
+            <Resources>
+              <Resource Language="en-us" />
+            </Resources>
+            <Applications>
+              <Application Id="App" Executable="mtproxy-checker-gui.exe" EntryPoint="Windows.FullTrustApplication">
+                <uap:VisualElements DisplayName="MTProxy Checker"
+                                    Description="Check which MTProto proxies work"
+                                    BackgroundColor="transparent"
+                                    Square150x150Logo="Assets\icon.png"
+                                    Square44x44Logo="Assets\icon.png" />
+              </Application>
+            </Applications>
+          </Package>
+          "@
+          $manifest | Out-File -Encoding UTF8 "$pkgDir\AppxManifest.xml"
+
+          $makeappx = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
+                       Sort-Object FullName -Descending | Select-Object -First 1).FullName
+          if (-not $makeappx) { throw "makeappx.exe not found" }
+          & $makeappx pack /d $pkgDir /p "dist\mtproxy-checker-gui_${VERSION}_windows_amd64.msix" /o
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-windows
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-android:
+    name: Android APK
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - uses: android-actions/setup-android@v3
+
+      - name: Install NDK and SDK components
+        run: |
+          sdkmanager --install "ndk;26.1.10909125" "build-tools;34.0.0" "platforms;android-34"
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/26.1.10909125" >> $GITHUB_ENV
+
+      - name: Install fyne CLI
+        run: go install fyne.io/tools/cmd/fyne@latest
+
+      - name: Build APK
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          fyne package -os android \
+            -name "MTProxy Checker" \
+            -appID io.github.KamishiroIyamoto.mtproxy-checker-gui \
+            -icon assets/icon-256.png \
+            -appVersion "${VERSION}" \
+            -appBuild "${GITHUB_RUN_NUMBER}"
+          mkdir -p dist
+          mv *.apk "dist/mtproxy-checker-gui_${VERSION}_android_arm64.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-android
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 1
+
+  build-ios:
+    name: iOS IPA (unsigned)
+    needs: lint
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Install fyne CLI
+        run: go install fyne.io/tools/cmd/fyne@latest
+
+      - name: Build IPA (unsigned)
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          fyne package -os ios \
+            -name "MTProxy Checker" \
+            -appID io.github.KamishiroIyamoto.mtproxy-checker-gui \
+            -icon assets/icon-256.png \
+            -appVersion "${VERSION}" \
+            -appBuild "${GITHUB_RUN_NUMBER}" || true
+          mkdir -p dist
+          if ls *.ipa >/dev/null 2>&1; then
+            mv *.ipa "dist/mtproxy-checker-gui_${VERSION}_ios_arm64.ipa"
+          else
+            echo "::warning::iOS build produced no .ipa (likely needs signing certificate); skipping"
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-ios
+          path: dist/*
+          if-no-files-found: warn
+          retention-days: 1
+
+  source:
+    name: Vendored source tarball
+    needs: lint
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y gettext-base
+
+      - name: Build vendored tarball
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          NAME="mtproxy-checker-gui-${VERSION}"
+          COMMIT="$(git rev-parse HEAD)"
+          EPOCH="$(git log -1 --format=%ct)"
+          SRC="$RUNNER_TEMP/$NAME"
+
+          mkdir -p dist "$SRC"
+          git archive --format=tar HEAD | tar -x -C "$SRC"
+
+          cd "$SRC"
+          go mod vendor
+
+          echo "$VERSION" > VERSION
+          echo "$COMMIT" > COMMIT
+          date -u -d "@$EPOCH" +%Y-%m-%dT%H:%M:%SZ > DATE
+
+          VERSION="$VERSION" \
+          DATE="$(date -u -d "@$EPOCH" +%Y-%m-%d)" \
+          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
+            sh scripts/flatpak-assets.sh flatpak
+
+          cd "$RUNNER_TEMP"
+          tar --sort=name --mtime="@${EPOCH}" --owner=0 --group=0 --numeric-owner \
+              --format=gnu -cf - "$NAME" \
+            | gzip -n -9 > "$GITHUB_WORKSPACE/dist/${NAME}-vendored.tar.gz"
+
+          cd "$GITHUB_WORKSPACE"
+          ls -la dist/
+          sha256sum dist/*-vendored.tar.gz
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-source
+          path: dist/*-vendored.tar.gz
+          if-no-files-found: error
+          retention-days: 1
+
+  flatpak:
+    name: Flatpak ${{ matrix.arch }}
+    needs: source
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist-source
+          path: src/
+
+      - name: Install flatpak
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y flatpak flatpak-builder
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || true
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+
+      - name: Build Flatpak
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          MANIFEST="packaging/flatpak/io.github.KamishiroIyamoto.mtproxy-checker-gui.yml"
+
+          cp "src/mtproxy-checker-gui-${VERSION}-vendored.tar.gz" \
+             packaging/flatpak/mtproxy-checker-gui-vendored.tar.gz
+
+          flatpak-builder --user --force-clean --disable-rofiles-fuse \
+            --install-deps-from=flathub \
+            --default-branch=stable \
+            --repo=repo build-dir "$MANIFEST"
+
+      - name: Create bundle
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          VERSION="${TAG#v}"
+          mkdir -p dist
+          flatpak build-bundle \
+            --runtime-repo=https://dl.flathub.org/repo/flathub.flatpakrepo \
+            repo "dist/mtproxy-checker-gui_${VERSION}_linux_${{ matrix.arch }}.flatpak" \
+            io.github.KamishiroIyamoto.mtproxy-checker-gui stable
+          ls -la dist/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist-flatpak-${{ matrix.arch }}
+          path: dist/*.flatpak
+          if-no-files-found: error
+          retention-days: 1
+
+  release:
+    name: Create GitHub Release
+    needs: [build-linux, build-darwin, build-windows, build-android, build-ios, source, flatpak]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist/
+
+      - name: List files
+        run: ls -la dist/
+
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: dist/*
+          generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  homebrew-gui:
+    name: Update Homebrew tap (GUI)
+    needs: release
+    if: ${{ !contains(github.ref_name, '-') }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: dist-*
+          merge-multiple: true
+          path: dist/
+
+      - name: Generate and push cask
+        env:
+          TAG: ${{ github.ref_name }}
+          TAP_TOKEN: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TAP_TOKEN}" ]; then
+            echo "::error::Secret HOMEBREW_TAP_TOKEN is not set"
+            exit 1
+          fi
+
+          VERSION="${TAG#v}"
+          SHA_DMG=$(sha256sum "dist/mtproxy-checker-gui_${VERSION}_darwin_universal.dmg" | cut -d' ' -f1)
+
+          git clone "https://x-access-token:${TAP_TOKEN}@github.com/KamishiroIyamoto/homebrew-tap.git" tap
+          cd tap
+          if ! git rev-parse --verify -q HEAD >/dev/null; then
+            echo "The tap is empty - creating branch main"
+            git symbolic-ref HEAD refs/heads/main
+          fi
+          BRANCH=$(git symbolic-ref --short HEAD)
+
+          mkdir -p Casks
+          cat > Casks/mtproxy-checker-gui.rb <<EOF
+          cask "mtproxy-checker-gui" do
+            version "${VERSION}"
+            sha256 "${SHA_DMG}"
+
+            url "https://github.com/KamishiroIyamoto/mtproxy-checker-gui/releases/download/${TAG}/mtproxy-checker-gui_#{version}_darwin_universal.dmg"
+            name "MTProxy Checker GUI"
+            desc "GUI for checking MTProto proxies"
+            homepage "https://github.com/KamishiroIyamoto/mtproxy-checker-gui"
+
+            app "MTProxy Checker.app"
+
+            postflight do
+              system_command "/usr/bin/xattr",
+                             args: ["-dr", "com.apple.quarantine", "#{appdir}/MTProxy Checker.app"]
+            end
+          end
+          EOF
+
+          cat Casks/mtproxy-checker-gui.rb
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/mtproxy-checker-gui.rb
+          if git diff --cached --quiet; then
+            echo "Cask is already up to date"
+            exit 0
+          fi
+          git commit -m "mtproxy-checker-gui ${VERSION}"
+          git push origin "HEAD:${BRANCH}"
