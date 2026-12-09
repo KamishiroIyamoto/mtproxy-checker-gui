@@ -94,6 +94,8 @@ jobs:
           sudo apt update
           sudo apt install -y nfpm
 
+          envsubst '${VERSION} ${ARCH}' < packaging/nfpm.yaml.tmpl > packaging/nfpm.yaml
+
           nfpm package -f packaging/nfpm.yaml -p deb -t dist/
           nfpm package -f packaging/nfpm.yaml -p rpm -t dist/
 
@@ -418,7 +420,7 @@ jobs:
 
           mkdir -p flatpak/share/metainfo flatpak/share/icons/hicolor/256x256/apps
           envsubst '${VERSION} ${DATE_ISO} ${RELEASE_URL}' \
-            < assets/metainfo.xml.tmpl \
+            < packaging/metainfo.xml.tmpl \
             > "flatpak/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml"
           install -m 644 assets/icon-256.png \
             "flatpak/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
