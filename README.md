@@ -93,7 +93,7 @@ sudo install -m 755 mtproxy-checker-gui /usr/local/bin/
 
 #### DMG (recommended)
 
-Download `mtproxy-checker-gui_X.Y.Z_darwin_arm64.dmg` (Apple Silicon) or `..._darwin_amd64.dmg` (Intel), open it, and drag **MTProxy Checker GUI** into **Applications**.
+Download `mtproxy-checker-gui_X.Y.Z_darwin_arm64.dmg` (Apple Silicon) or `..._darwin_amd64.dmg` (Intel), open it, and drag **MTProxy Checker** into **Applications**.
 
 The app is not signed or notarized by Apple, so Gatekeeper will refuse to launch it on first open. To allow it:
 
@@ -133,6 +133,8 @@ Download `mtproxy-checker-gui_X.Y.Z_windows_<arch>.zip`, unzip it anywhere, and 
 
 #### MSIX package
 
+Download `mtproxy-checker-gui_X.Y.Z_windows_<arch>.msix`, open PowerShell and run:
+
 ```powershell
 Add-AppxPackage .\mtproxy-checker-gui_X.Y.Z_windows_<arch>.msix
 ```
@@ -141,7 +143,9 @@ The package is not signed, so Windows may refuse to install it unless you enable
 
 ### Android
 
-Download `mtproxy-checker-gui_X.Y.Z_android_arm64.apk`, then open it on your device. You will need to allow installation from unknown sources (Settings → Apps → Special access → Install unknown apps → pick your file manager or browser).
+Download `mtproxy-checker-gui_X.Y.Z_android_arm64.apk`, then open it on your device.
+
+You will need to allow installation from unknown sources (Settings → Apps → Special access → Install unknown apps → pick your file manager or browser).
 
 The APK is debug-signed, so it installs as a regular app but Google Play Protect may warn about it. It works on GrapheneOS without Google Play Services.
 
