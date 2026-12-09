@@ -165,7 +165,7 @@ jobs:
         include:
           - runner: macos-26-intel
             arch: amd64
-          - runner: acos-26
+          - runner: macos-26
             arch: arm64
     runs-on: ${{ matrix.runner }}
     steps:
@@ -233,9 +233,19 @@ jobs:
           retention-days: 1
 
   build-windows:
-    name: Windows amd64
+    name: Windows ${{ matrix.arch }}
     needs: lint
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: windows-latest
+            arch: amd64
+            msix_arch: x64
+          - runner: windows-11-arm
+            arch: arm64
+            msix_arch: arm64
+    runs-on: ${{ matrix.runner }}
     steps:
       - uses: actions/checkout@v7
 
@@ -247,6 +257,7 @@ jobs:
         shell: bash
         env:
           CGO_ENABLED: "1"
+          GOARCH: ${{ matrix.arch }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
@@ -260,7 +271,7 @@ jobs:
           $VERSION = "${{ github.ref_name }}" -replace '^v', ''
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Compress-Archive -Path mtproxy-checker-gui.exe `
-            -DestinationPath "dist/mtproxy-checker-gui_${VERSION}_windows_amd64.zip"
+            -DestinationPath "dist/mtproxy-checker-gui_${VERSION}_windows_${{ matrix.arch }}.zip"
 
       - name: Build .msix
         shell: pwsh
@@ -279,11 +290,12 @@ jobs:
           $manifest = @"
           <?xml version="1.0" encoding="utf-8"?>
           <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10">
+                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+                   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
             <Identity Name="io.github.KamishiroIyamoto.mtproxy-checker-gui"
                       Publisher="CN=KamishiroIyamoto"
                       Version="$MSIX_VERSION"
-                      ProcessorArchitecture="x64" />
+                      ProcessorArchitecture="${{ matrix.msix_arch }}" />
             <Properties>
               <DisplayName>MTProxy Checker</DisplayName>
               <PublisherDisplayName>KamishiroIyamoto</PublisherDisplayName>
@@ -298,12 +310,15 @@ jobs:
             <Applications>
               <Application Id="App" Executable="mtproxy-checker-gui.exe" EntryPoint="Windows.FullTrustApplication">
                 <uap:VisualElements DisplayName="MTProxy Checker"
-                                    Description="Check which MTProto proxies work"
+                                    Description="A Go application that checks which MTProto proxies in a list actually work"
                                     BackgroundColor="transparent"
                                     Square150x150Logo="Assets\icon.png"
                                     Square44x44Logo="Assets\icon.png" />
               </Application>
             </Applications>
+            <Capabilities>
+              <rescap:Capability Name="runFullTrust" />
+            </Capabilities>
           </Package>
           "@
           $manifest | Out-File -Encoding UTF8 "$pkgDir\AppxManifest.xml"
@@ -311,11 +326,11 @@ jobs:
           $makeappx = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
                        Sort-Object FullName -Descending | Select-Object -First 1).FullName
           if (-not $makeappx) { throw "makeappx.exe not found" }
-          & $makeappx pack /d $pkgDir /p "dist\mtproxy-checker-gui_${VERSION}_windows_amd64.msix" /o
+          & $makeappx pack /d $pkgDir /p "dist\mtproxy-checker-gui_${VERSION}_windows_${{ matrix.arch }}.msix" /o
 
       - uses: actions/upload-artifact@v4
         with:
-          name: dist-windows
+          name: dist-windows-${{ matrix.arch }}
           path: dist/*
           if-no-files-found: error
           retention-days: 1
@@ -347,7 +362,7 @@ jobs:
           VERSION="${GITHUB_REF_NAME#v}"
           fyne package -os android \
             -name "MTProxy Checker" \
-            -appID io.github.KamishiroIyamoto.mtproxy-checker-gui \
+            -appID io.github.KamishiroIyamoto.mtproxyCheckerGui \
             -icon assets/icon-256.png \
             -appVersion "${VERSION}" \
             -appBuild "${GITHUB_RUN_NUMBER}"
@@ -364,7 +379,7 @@ jobs:
   build-ios:
     name: iOS IPA (unsigned)
     needs: lint
-    runs-on: macos-14
+    runs-on: macos-26
     steps:
       - uses: actions/checkout@v7
 

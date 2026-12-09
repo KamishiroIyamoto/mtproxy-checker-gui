@@ -45,8 +45,8 @@ In the commands below, replace `X.Y.Z` with the version number (without the lead
 | Fedora / RHEL / openSUSE | `mtproxy-checker-gui_X.Y.Z_linux_<arch>.rpm` |
 | Flatpak | `mtproxy-checker-gui_X.Y.Z_linux_<arch>.flatpak` |
 | AppImage | `mtproxy-checker-gui_X.Y.Z_linux_<arch>.AppImage` |
-| Windows ZIP | `mtproxy-checker-gui_X.Y.Z_windows_amd64.zip` |
-| Windows MSIX | `mtproxy-checker-gui_X.Y.Z_windows_amd64.msix` |
+| Windows ZIP | `mtproxy-checker-gui_X.Y.Z_windows_<arch>.zip` |
+| Windows MSIX | `mtproxy-checker-gui_X.Y.Z_windows_<arch>.msix` |
 | Android APK | `mtproxy-checker-gui_X.Y.Z_android_arm64.apk` |
 | iOS/iPadOS IPA | `mtproxy-checker-gui_X.Y.Z_ios_arm64.ipa` |
 
@@ -129,12 +129,12 @@ Note that the archive only contains the binary - no `.app` bundle, no Dock icon,
 
 #### ZIP archive (recommended)
 
-Download `mtproxy-checker-gui_X.Y.Z_windows_amd64.zip`, unzip it anywhere, and run `mtproxy-checker-gui.exe`.
+Download `mtproxy-checker-gui_X.Y.Z_windows_<arch>.zip`, unzip it anywhere, and run `mtproxy-checker-gui.exe`.
 
 #### MSIX package
 
 ```powershell
-Add-AppxPackage .\mtproxy-checker-gui_X.Y.Z_windows_amd64.msix
+Add-AppxPackage .\mtproxy-checker-gui_X.Y.Z_windows_<arch>.msix
 ```
 
 The package is not signed, so Windows may refuse to install it unless you enable developer mode or trust the publisher certificate. If the installation fails, use the ZIP archive instead.
