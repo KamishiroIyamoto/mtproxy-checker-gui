@@ -1,6 +1,4 @@
-<div align="center" style="margin-bottom: 15px;">
-  <a href="https://github.com/KamishiroIyamoto/mtproxy-checker-gui"><img src="./assets/icon-256.png" width="256" height="auto"></a>
-</div>
+[![Icon](./assets/icon-256.png)](https://github.com/KamishiroIyamoto/mtproxy-checker-gui)
 
 # MTProxy Checker GUI
 
@@ -18,13 +16,13 @@ A Go application that checks which MTProto proxies in a list actually work. It p
 
 - Works on **Linux**, **macOS**, **Windows**, **Android**, and **iOS/iPadOS**
 - Real MTProto handshake, not just a TCP port check
-- Three modes in tabs:
-  - **Auto list** - downloads the public [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto) list and checks every proxy
-  - **List from file** - pick a local file with one proxy per line
+- Two tabs:
+  - **Check list** - check every proxy from a URL (default: the public [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto) list) or from a local file
   - **Single proxy** - check one URL
+- **Light / Dark / System** theme switcher
 - Accepts proxy URLs in `t.me/proxy`, `tg://proxy`, `mtproxy://`, and bare query-string form
 - Sort by latency, copy all or only selected proxies, save results to a file
-- Background update check with a banner - download the new release from the GUI or open the release page
+- Background update check with a banner
 - Cancel at any time: the run stops, already-found proxies are kept
 
 ---
@@ -32,6 +30,14 @@ A Go application that checks which MTProto proxies in a list actually work. It p
 ## Installation
 
 Grab the latest version from the [**Releases**](https://github.com/KamishiroIyamoto/mtproxy-checker-gui/releases) page.
+
+Every release also ships a **`SHA256SUMS`** file listing the SHA-256 of each artifact. To verify a download:
+
+```bash
+sha256sum -c SHA256SUMS --ignore-missing
+# on macOS use:
+shasum -a 256 -c SHA256SUMS --ignore-missing
+```
 
 In the commands below, replace `X.Y.Z` with the version number (without the leading `v`) and pick `amd64` (Intel/AMD) or `arm64` (ARM) to match your machine.
 
@@ -49,6 +55,7 @@ In the commands below, replace `X.Y.Z` with the version number (without the lead
 | Windows MSIX | `mtproxy-checker-gui_X.Y.Z_windows_<arch>.msix` |
 | Android APK | `mtproxy-checker-gui_X.Y.Z_android_arm64.apk` |
 | iOS/iPadOS IPA | `mtproxy-checker-gui_X.Y.Z_ios_arm64.ipa` |
+| Checksums | `SHA256SUMS` |
 
 None of the builds are code-signed. See the per-platform notes below.
 
@@ -60,7 +67,7 @@ None of the builds are code-signed. See the per-platform notes below.
 sudo apt install ./mtproxy-checker-gui_X.Y.Z_linux_amd64.deb
 ```
 
-#### Fedora / RHEL / CentOS Stream / Rocky / AlmaLinux / openSUSE (`.rpm`)
+#### Fedora / RHEL / CentOS / Rocky / AlmaLinux / openSUSE (`.rpm`)
 
 ```bash
 sudo dnf install ./mtproxy-checker-gui_X.Y.Z_linux_amd64.rpm
@@ -68,7 +75,7 @@ sudo dnf install ./mtproxy-checker-gui_X.Y.Z_linux_amd64.rpm
 sudo zypper install ./mtproxy-checker-gui_X.Y.Z_linux_amd64.rpm
 ```
 
-#### Flatpak (any Linux desktop)
+#### Flatpak
 
 ```bash
 flatpak install --user ./mtproxy-checker-gui_X.Y.Z_linux_amd64.flatpak
@@ -123,8 +130,6 @@ tar -xzf mtproxy-checker-gui_X.Y.Z_darwin_arm64.tar.gz
 sudo install -m 755 mtproxy-checker-gui /usr/local/bin/
 ```
 
-Note that the archive only contains the binary - no `.app` bundle, no Dock icon, no Launchpad entry. Use the DMG if you want a proper app.
-
 ### Windows
 
 #### ZIP archive (recommended)
@@ -160,38 +165,31 @@ The current `.ipa` is intended for hobbyist testing only and it is **unsigned** 
 
 ## Usage
 
-The app has three tabs.
+The app has two tabs.
 
-### Auto list
+### Check list
 
-Downloads a fresh proxy list from [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto) and checks every proxy in it.
+Check every proxy from a URL or from a local file. Pick the source with the **URL** / **File** radio at the top.
 
-<div align="center" style="margin-bottom: 15px;">
-  <img src="./assets/Screenshot Default.jpg" width="720" height="auto">
-</div>
+- **URL** - downloads a fresh proxy list from the given URL. The default is [SoliSpirit/mtproto](https://github.com/SoliSpirit/mtproto), but any raw text file with one proxy per line works too.
+- **File** - reads proxies from a file you pick with **Browse…**. One proxy per line; lines starting with `#` and empty lines are ignored.
 
-1. Leave the default URL or replace it with any raw text file containing one proxy per line.
+**URL mode** (default):
+
+![Check list](./assets/Screenshot Default.jpg)
+
+**File mode**:
+
+1. Choose **URL** or **File** and fill in the URL or file path.
 2. Toggle **Lightweight check** if you want a faster, less strict run.
 3. Press **Check**. The button turns into **Stop**, a spinner and a timer appear, and the list is checked in parallel.
 4. After the run finishes, working proxies are shown in a sortable table with their latency.
 
-### List from file
-
-Same as Auto list, but reads proxies from a file you pick with **Browse…**.
-
-<div align="center" style="margin-bottom: 15px;">
-  <img src="./assets/Screenshot Local list.jpg" width="720" height="auto">
-</div>
-
-The file must contain one proxy per line. Lines starting with `#` and empty lines are ignored.
-
 ### Single proxy
 
-Checks exactly one proxy. 
+Checks exactly one proxy.
 
-<div align="center" style="margin-bottom: 15px;">
-  <img src="./assets/Screenshot Single.jpg" width="720" height="auto">
-</div>
+![Single proxy](./assets/Screenshot Single.jpg)
 
 Paste a URL in any supported format, press **Check**, and wait for the result:
 
@@ -199,7 +197,7 @@ Paste a URL in any supported format, press **Check**, and wait for the result:
 - ❌ **Not working**
 - ⏹ **Stopped** - if you pressed **Stop**
 
-Press **Stop** at any time to cancel. The button turns back into **Check** when the run finishes or is stopped.
+Press **Stop** at any time to cancel.
 
 ### Supported proxy URL formats
 
@@ -229,9 +227,24 @@ When a new release is available, a banner appears at the bottom of the window:
 
 > Version X.Y.Z is available (you have A.B.C).
 
-Press **Download** to save the new build into your **Downloads** folder, then install it the same way you installed the current version. Press **Release page** to open the GitHub releases in your browser. Press **Later** to dismiss the banner.
+The banner shows **Download** and **Release page** (on iOS it shows only **Release page**, since the IPA has to be sideloaded manually). What **Download** does depends on how you installed the app:
 
-The GUI does not update itself in place - replacing a running `.app`/`.exe` is unreliable and, depending on where you installed the app, may require root.
+| Installed from | **Download** action |
+|---|---|
+| AppImage | Downloads the new AppImage and replaces the running one in place. Restart the app to use the new version. |
+| Linux / macOS archive (`.tar.gz`) | Same as AppImage - replaces the running binary in place. If the binary is not writable by your user (for example it lives in `/usr/local/bin`), the self-update fails with a permission error - use **Release page** to download the archive and replace the binary manually. |
+| `.deb` | Saves the new `.deb` to your **Downloads** folder and shows the install command (`sudo apt install <path>`). |
+| `.rpm` | Saves the new `.rpm` to **Downloads** and shows the install command (`sudo dnf install <path>` or `sudo zypper install <path>`). |
+| Flatpak | Saves the new `.flatpak` bundle to **Downloads** and shows the install command (`flatpak install --user --reinstall <path>`). |
+| macOS DMG | Saves the new `.dmg` to **Downloads**; open it and drag the app into **Applications**. |
+| Windows MSIX | Saves the new `.msix` to **Downloads** and shows the `Add-AppxPackage` command. |
+| Windows ZIP | Saves the new `.zip` to **Downloads**; extract it and replace the old `mtproxy-checker-gui.exe`. |
+| Android APK | Opens the new APK URL in your browser - the browser downloads it and prompts you to install. |
+| iOS/iPadOS IPA | No in-app download (unsigned IPAs must be sideloaded). The banner only shows **Release page**. |
+
+Press **Release page** at any time to open the GitHub releases in your browser. Press **Later** to dismiss the banner.
+
+The Homebrew cask is refreshed automatically by CI on every non-prerelease tag, so `brew upgrade --cask mtproxy-checker-gui` picks up the new version.
 
 ---
 
@@ -246,6 +259,8 @@ The GUI does not update itself in place - replacing a running `.app`/`.exe` is u
 | `.rpm` (openSUSE) | `sudo zypper remove mtproxy-checker-gui` |
 | Flatpak | `flatpak uninstall io.github.KamishiroIyamoto.mtproxy-checker-gui` |
 | AppImage | delete the `.AppImage` file |
+| Linux archive | `sudo rm /usr/local/bin/mtproxy-checker-gui` |
+| macOS archive | `sudo rm /usr/local/bin/mtproxy-checker-gui` |
 | Windows ZIP | delete `mtproxy-checker-gui.exe` |
 | MSIX | `Get-AppxPackage *MtproxyCheckerGui* \| Remove-AppxPackage` |
 | Android | long-press the app icon → Uninstall |

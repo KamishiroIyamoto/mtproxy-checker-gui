@@ -63,7 +63,15 @@ jobs:
           sudo apt-get install -y \
             build-essential pkg-config \
             libgl1-mesa-dev xorg-dev \
-            libwayland-dev libxkbcommon-dev wayland-protocols
+            libwayland-dev libxkbcommon-dev wayland-protocols \
+            imagemagick
+
+      - name: Generate icon sizes
+        run: |
+          set -euo pipefail
+          for size in 16 32 48 64 128; do
+            convert assets/icon-256.png -resize "${size}x${size}" "assets/icon-${size}.png"
+          done
 
       - name: Build
         env:
@@ -86,30 +94,14 @@ jobs:
           sudo apt update
           sudo apt install -y nfpm
 
-          cat > nfpm.yaml <<EOF
-          name: mtproxy-checker-gui
-          arch: ${ARCH}
-          platform: linux
-          version: ${VERSION}
-          section: utils
-          priority: optional
-          maintainer: KamishiroIyamoto
-          description: |
-            GUI for checking MTProto proxies.
-          vendor: KamishiroIyamoto
-          homepage: https://github.com/KamishiroIyamoto/mtproxy-checker-gui
-          license: MIT
-          contents:
-            - src: ./mtproxy-checker-gui
-              dst: /usr/bin/mtproxy-checker-gui
-            - src: ./packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
-              dst: /usr/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
-            - src: ./assets/icon-256.png
-              dst: /usr/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
-          EOF
+          nfpm package -f packaging/nfpm.yaml -p deb -t dist/
+          nfpm package -f packaging/nfpm.yaml -p rpm -t dist/
 
-          nfpm package -f nfpm.yaml -p deb -t dist/
-          nfpm package -f nfpm.yaml -p rpm -t dist/
+          if [ "$ARCH" = "amd64" ]; then
+            mv dist/mtproxy-checker-gui-${VERSION}-1.x86_64.rpm dist/mtproxy-checker-gui_${VERSION}_linux_amd64.rpm
+          else
+            mv dist/mtproxy-checker-gui-${VERSION}-1.aarch64.rpm dist/mtproxy-checker-gui_${VERSION}_linux_arm64.rpm
+          fi
 
       - name: Package .tar.gz
         run: |
@@ -139,11 +131,7 @@ jobs:
           cp packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop "$APPDIR/"
           cp assets/icon-256.png "$APPDIR/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
 
-          cat > "$APPDIR/AppRun" <<'EOF'
-          #!/bin/sh
-          HERE=$(dirname "$(readlink -f "$0")")
-          exec "$HERE/usr/bin/mtproxy-checker-gui" "$@"
-          EOF
+          cp packaging/AppRun "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
 
           "$APPIMAGETOOL_BIN" --no-appstream "$APPDIR" \
@@ -201,21 +189,7 @@ jobs:
           cp mtproxy-checker-gui "$APP_NAME/Contents/MacOS/"
           cp assets/icon-256.png "$APP_NAME/Contents/Resources/icon.png"
 
-          cat > "$APP_NAME/Contents/Info.plist" <<EOF
-          <?xml version="1.0" encoding="UTF-8"?>
-          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-          <plist version="1.0"><dict>
-            <key>CFBundleExecutable</key><string>mtproxy-checker-gui</string>
-            <key>CFBundleIdentifier</key><string>io.github.KamishiroIyamoto.mtproxy-checker-gui</string>
-            <key>CFBundleName</key><string>MTProxy Checker</string>
-            <key>CFBundleDisplayName</key><string>MTProxy Checker</string>
-            <key>CFBundleIconFile</key><string>icon.png</string>
-            <key>CFBundleVersion</key><string>${VERSION}</string>
-            <key>CFBundleShortVersionString</key><string>${VERSION}</string>
-            <key>LSMinimumSystemVersion</key><string>11.0</string>
-            <key>NSHighResolutionCapable</key><true/>
-          </dict></plist>
-          EOF
+          VERSION="${VERSION}" envsubst '${VERSION}' < packaging/Info.plist.tmpl > "$APP_NAME/Contents/Info.plist"
 
       - name: Build .dmg
         run: |
@@ -305,41 +279,10 @@ jobs:
           Copy-Item "mtproxy-checker-gui.exe" "$pkgDir\"
           Copy-Item "assets\icon-256.png" "$pkgDir\Assets\icon.png"
 
-          $manifest = @"
-          <?xml version="1.0" encoding="utf-8"?>
-          <Package xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
-                   xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
-                   xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities">
-            <Identity Name="io.github.KamishiroIyamoto.mtproxy-checker-gui"
-                      Publisher="CN=KamishiroIyamoto"
-                      Version="$MSIX_VERSION"
-                      ProcessorArchitecture="${{ matrix.msix_arch }}" />
-            <Properties>
-              <DisplayName>MTProxy Checker</DisplayName>
-              <PublisherDisplayName>KamishiroIyamoto</PublisherDisplayName>
-              <Logo>Assets\icon.png</Logo>
-            </Properties>
-            <Dependencies>
-              <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.17763.0" MaxVersionTested="10.0.19041.0" />
-            </Dependencies>
-            <Resources>
-              <Resource Language="en-us" />
-            </Resources>
-            <Applications>
-              <Application Id="App" Executable="mtproxy-checker-gui.exe" EntryPoint="Windows.FullTrustApplication">
-                <uap:VisualElements DisplayName="MTProxy Checker"
-                                    Description="A Go application that checks which MTProto proxies in a list actually work"
-                                    BackgroundColor="transparent"
-                                    Square150x150Logo="Assets\icon.png"
-                                    Square44x44Logo="Assets\icon.png" />
-              </Application>
-            </Applications>
-            <Capabilities>
-              <rescap:Capability Name="runFullTrust" />
-            </Capabilities>
-          </Package>
-          "@
-          $manifest | Out-File -Encoding UTF8 "$pkgDir\AppxManifest.xml"
+          $env:MSIX_VERSION = $MSIX_VERSION
+          $env:MSIX_ARCH = "${{ matrix.msix_arch }}"
+          (Get-Content packaging/AppxManifest.xml.tmpl) -replace '\$\{MSIX_VERSION\}', $MSIX_VERSION -replace '\$\{MSIX_ARCH\}', "${{ matrix.msix_arch }}" |
+            Out-File -Encoding UTF8 "$pkgDir\AppxManifest.xml"
 
           $makeappx = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
                        Sort-Object FullName -Descending | Select-Object -First 1).FullName
@@ -469,10 +412,16 @@ jobs:
           echo "$COMMIT" > COMMIT
           date -u -d "@$EPOCH" +%Y-%m-%dT%H:%M:%SZ > DATE
 
-          VERSION="$VERSION" \
-          DATE="$(date -u -d "@$EPOCH" +%Y-%m-%d)" \
-          RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" \
-            sh scripts/flatpak-assets.sh flatpak
+          DATE_ISO="$(date -u -d "@$EPOCH" +%Y-%m-%d)"
+          export VERSION DATE_ISO
+          export RELEASE_URL="https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}"
+
+          mkdir -p flatpak/share/metainfo flatpak/share/icons/hicolor/256x256/apps
+          envsubst '${VERSION} ${DATE_ISO} ${RELEASE_URL}' \
+            < assets/metainfo.xml.tmpl \
+            > "flatpak/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml"
+          install -m 644 assets/icon-256.png \
+            "flatpak/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
 
           cd "$RUNNER_TEMP"
           tar --sort=name --mtime="@${EPOCH}" --owner=0 --group=0 --numeric-owner \
@@ -566,6 +515,19 @@ jobs:
 
       - name: List files
         run: ls -la dist/
+
+      - name: Generate checksums
+        run: |
+          set -euo pipefail
+          cd dist
+          > SHA256SUMS
+          for f in *; do
+            if [ -f "$f" ] && [ "$f" != "SHA256SUMS" ]; then
+              sha256sum "$f" >> SHA256SUMS
+            fi
+          done
+          sort -k2 SHA256SUMS -o SHA256SUMS
+          cat SHA256SUMS
 
       - uses: softprops/action-gh-release@v2
         with:

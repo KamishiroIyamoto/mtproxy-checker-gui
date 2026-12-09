@@ -49,11 +49,18 @@ func newUpdateBanner(w fyne.Window) fyne.CanvasObject {
 		}
 		pendingUpdate = info
 		fyne.Do(func() {
-			label.SetText(fmt.Sprintf("Version %s is available (you have %s).", info.Version, version))
-			label.Show()
-			downloadBtn.Show()
-			pageBtn.Show()
-			laterBtn.Show()
+			if info.Asset == nil || info.Method == methodIPA {
+				label.SetText(fmt.Sprintf("Version %s is available (you have %s). Open the release page to update.", info.Version, version))
+				label.Show()
+				pageBtn.Show()
+				laterBtn.Show()
+			} else {
+				label.SetText(fmt.Sprintf("Version %s is available (you have %s).", info.Version, version))
+				label.Show()
+				downloadBtn.Show()
+				pageBtn.Show()
+				laterBtn.Show()
+			}
 			bar.Show()
 			bar.Refresh()
 		})
@@ -65,6 +72,11 @@ func newUpdateBanner(w fyne.Window) fyne.CanvasObject {
 func downloadUpdate(w fyne.Window) {
 	info := pendingUpdate
 	if info == nil || info.Asset == nil {
+		return
+	}
+
+	if info.Method == methodAPK {
+		openURL(info.Asset.BrowserDownloadURL)
 		return
 	}
 

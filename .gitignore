@@ -9,3 +9,4 @@
 *.flatpak
 *.AppImage
 *.part
+mtproxy-checker-gui

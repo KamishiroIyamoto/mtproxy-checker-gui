@@ -27,6 +27,8 @@ const (
 	methodMSIX
 	methodWindowsZip
 	methodArchive
+	methodAPK
+	methodIPA
 )
 
 type ghAsset struct {
@@ -128,6 +130,10 @@ func detectInstallMethod() installMethod {
 	}
 
 	switch runtime.GOOS {
+	case "android":
+		return methodAPK
+	case "ios":
+		return methodIPA
 	case "linux":
 		if strings.HasPrefix(exe, "/usr/bin/") {
 			if fileExists("/var/lib/dpkg/info/mtproxy-checker-gui.list") {
@@ -175,6 +181,10 @@ func selectAsset(assets []ghAsset, method installMethod) *ghAsset {
 		return findAsset(assets, ".msix", archAliases)
 	case methodWindowsZip:
 		return findAsset(assets, ".zip", archAliases)
+	case methodAPK:
+		return findAsset(assets, ".apk", archAliases)
+	case methodIPA:
+		return nil
 	case methodArchive:
 		return findAsset(assets, ".tar.gz", archAliases)
 	}
@@ -314,6 +324,8 @@ func installInstructions(method installMethod, path string) string {
 		return fmt.Sprintf("To install, run in PowerShell:\n\nAdd-AppxPackage -Path \"%s\"", path)
 	case methodWindowsZip:
 		return fmt.Sprintf("Extract the new version and replace the old executable:\n\n%s", path)
+	case methodAPK:
+		return fmt.Sprintf("Open the downloaded APK to install the update:\n\n%s", path)
 	default:
 		return fmt.Sprintf("Downloaded to:\n%s\n\nInstall it the same way you installed the current version.", path)
 	}

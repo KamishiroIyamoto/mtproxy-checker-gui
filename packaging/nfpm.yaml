@@ -1,0 +1,31 @@
+name: mtproxy-checker-gui
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+section: utils
+priority: optional
+maintainer: KamishiroIyamoto
+description: |
+  A Go application that checks which MTProto proxies in a list actually work.
+vendor: KamishiroIyamoto
+homepage: https://github.com/KamishiroIyamoto/mtproxy-checker-gui
+license: MIT
+scripts:
+  postinstall: ./packaging/postinstall.sh
+contents:
+  - src: ./mtproxy-checker-gui
+    dst: /usr/bin/mtproxy-checker-gui
+  - src: ./packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+    dst: /usr/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+  - src: ./assets/icon-16.png
+    dst: /usr/share/icons/hicolor/16x16/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+  - src: ./assets/icon-32.png
+    dst: /usr/share/icons/hicolor/32x32/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+  - src: ./assets/icon-48.png
+    dst: /usr/share/icons/hicolor/48x48/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+  - src: ./assets/icon-64.png
+    dst: /usr/share/icons/hicolor/64x64/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+  - src: ./assets/icon-128.png
+    dst: /usr/share/icons/hicolor/128x128/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
+  - src: ./assets/icon-256.png
+    dst: /usr/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png

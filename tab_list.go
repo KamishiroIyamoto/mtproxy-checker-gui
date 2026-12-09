@@ -65,11 +65,11 @@ func (t *listTable) TypedShortcut(s fyne.Shortcut) {
 
 type listTab struct {
 	w        fyne.Window
-	auto     bool
+	useURL   bool
 	isActive func() bool
 
-	fileEntry   *widget.Entry
 	urlEntry    *widget.Entry
+	fileEntry   *widget.Entry
 	lightweight *widget.Check
 
 	checkBtn        *widget.Button
@@ -80,9 +80,10 @@ type listTab struct {
 
 	spinnerLabel *canvas.Text
 	timerLabel   *canvas.Text
+	messageLabel *widget.Label
 	statusLabel  *widget.Label
 	table        *listTable
-	checkView    fyne.CanvasObject
+	statusView   fyne.CanvasObject
 	centerStack  *fyne.Container
 
 	cancel       context.CancelFunc
@@ -91,28 +92,67 @@ type listTab struct {
 	selectedRows map[int]bool
 }
 
-func newListTab(w fyne.Window, auto bool, isActive func() bool) fyne.CanvasObject {
+func newListTab(w fyne.Window, isActive func() bool) fyne.CanvasObject {
 	t := &listTab{
 		w:            w,
-		auto:         auto,
+		useURL:       true,
 		isActive:     isActive,
 		selectedRows: map[int]bool{},
 	}
 
 	t.lightweight = widget.NewCheck("Lightweight check (faster, less strict)", nil)
 
-	t.spinnerLabel = canvas.NewText("", theme.Color(theme.ColorNameForeground))
+	t.spinnerLabel = canvas.NewText("", themedColor{theme.ColorNameForeground})
 	t.spinnerLabel.TextSize = 32
 	t.spinnerLabel.Alignment = fyne.TextAlignCenter
 
-	t.timerLabel = canvas.NewText("", theme.Color(theme.ColorNameForeground))
+	t.timerLabel = canvas.NewText("", themedColor{theme.ColorNameForeground})
 	t.timerLabel.TextSize = 32
 	t.timerLabel.Alignment = fyne.TextAlignCenter
 
-	t.checkView = container.NewCenter(container.NewVBox(t.spinnerLabel, t.timerLabel))
-	t.checkView.Hide()
+	t.messageLabel = newStatusLabel()
 
-	t.statusLabel = widget.NewLabel("")
+	t.statusView = container.NewCenter(container.NewVBox(
+		container.NewHBox(t.spinnerLabel, t.timerLabel),
+		t.messageLabel,
+	))
+
+	t.statusLabel = widget.NewLabel(" ")
+	t.statusLabel.Truncation = fyne.TextTruncateEllipsis
+
+	t.urlEntry = widget.NewEntry()
+	t.urlEntry.SetText(core.DefaultListURL)
+	urlBox := container.NewVBox(t.urlEntry)
+
+	t.fileEntry = widget.NewEntry()
+	t.fileEntry.SetPlaceHolder("Path to a file with proxies (one per line)")
+	browseBtn := widget.NewButton("Browse…", func() {
+		fd := dialog.NewFileOpen(func(rc fyne.URIReadCloser, err error) {
+			if err != nil || rc == nil {
+				return
+			}
+			defer func() { _ = rc.Close() }()
+			t.fileEntry.SetText(rc.URI().Path())
+		}, w)
+		fd.SetFilter(storage.NewExtensionFileFilter([]string{".txt"}))
+		fd.Show()
+	})
+	fileBox := container.NewBorder(nil, nil, nil, browseBtn, t.fileEntry)
+	fileBox.Hide()
+
+	modeRadio := widget.NewRadioGroup([]string{"URL", "File"}, func(s string) {
+		if s == "URL" {
+			t.useURL = true
+			urlBox.Show()
+			fileBox.Hide()
+		} else {
+			t.useURL = false
+			urlBox.Hide()
+			fileBox.Show()
+		}
+	})
+	modeRadio.Horizontal = true
+	modeRadio.SetSelected("URL")
 
 	t.checkBtn = widget.NewButton("Check", func() {
 		if t.running {
@@ -181,52 +221,59 @@ func newListTab(w fyne.Window, auto bool, isActive func() bool) fyne.CanvasObjec
 		t.updateCopyBtn()
 		t.table.UnselectAll()
 	}
-	t.table.OnUnselected = func(id widget.TableCellID) {
-	}
+	t.table.OnUnselected = func(id widget.TableCellID) {}
 
 	t.table.Hide()
-	t.centerStack = container.NewStack(t.table, t.checkView)
+	t.centerStack = container.NewStack(t.table, t.statusView)
 
-	var topItems []fyne.CanvasObject
-	if auto {
-		t.urlEntry = widget.NewEntry()
-		t.urlEntry.SetText(core.DefaultListURL)
-		topItems = append(topItems,
-			widget.NewLabelWithStyle("Check the auto-downloaded list", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-			widget.NewLabel("URL of the proxy list:"),
-			t.urlEntry,
+	var sourceRow fyne.CanvasObject
+	if fyne.CurrentDevice().IsMobile() {
+		sourceRow = container.NewVBox(
+			container.NewHBox(widget.NewLabel("Source:"), modeRadio),
+			t.lightweight,
 		)
 	} else {
-		t.fileEntry = widget.NewEntry()
-		t.fileEntry.SetPlaceHolder("Path to a file with proxies (one per line)")
-		browseBtn := widget.NewButton("Browse…", func() {
-			fd := dialog.NewFileOpen(func(rc fyne.URIReadCloser, err error) {
-				if err != nil || rc == nil {
-					return
-				}
-				defer func() { _ = rc.Close() }()
-				t.fileEntry.SetText(rc.URI().Path())
-			}, w)
-			fd.SetFilter(storage.NewExtensionFileFilter([]string{".txt"}))
-			fd.Show()
-		})
-		topItems = append(topItems,
-			widget.NewLabelWithStyle("Check proxies from a file", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
-			widget.NewLabel("File with proxies (one per line):"),
-			container.NewBorder(nil, nil, nil, browseBtn, t.fileEntry),
+		sourceRow = container.NewBorder(
+			nil, nil,
+			container.NewHBox(widget.NewLabel("Source:"), modeRadio),
+			t.lightweight,
+			nil,
 		)
 	}
 
-	topItems = append(topItems,
-		t.lightweight,
-		container.NewGridWithColumns(1, t.checkBtn),
-		container.NewGridWithColumns(1, t.copyBtn),
-		container.NewHBox(t.saveBtn, t.copySelectedBtn, t.clearBtn),
-		t.statusLabel,
-		widget.NewSeparator(),
-	)
+	var buttonsRow fyne.CanvasObject
+	if fyne.CurrentDevice().IsMobile() {
+		buttonsRow = container.NewVBox(
+			container.NewGridWithColumns(2, t.checkBtn, t.copyBtn),
+			container.NewGridWithColumns(3, t.saveBtn, t.copySelectedBtn, t.clearBtn),
+		)
+	} else {
+		buttonsRow = container.NewHBox(
+			t.checkBtn, t.copyBtn, t.saveBtn, t.copySelectedBtn, t.clearBtn,
+		)
+	}
 
-	return container.NewBorder(container.NewVBox(topItems...), nil, nil, nil, t.centerStack)
+	topItems := []fyne.CanvasObject{
+		sourceRow,
+		urlBox,
+		fileBox,
+		buttonsRow,
+		widget.NewSeparator(),
+	}
+
+	return container.NewBorder(
+		container.NewVBox(topItems...),
+		t.statusLabel,
+		nil, nil,
+		t.centerStack,
+	)
+}
+
+func (t *listTab) setStatus(msg string) {
+	if msg == "" {
+		msg = " "
+	}
+	t.statusLabel.SetText(msg)
 }
 
 func (t *listTab) updateCell(id widget.TableCellID, obj fyne.CanvasObject) {
@@ -298,17 +345,18 @@ func (t *listTab) clearSelection() {
 }
 
 func (t *listTab) startCheck() {
+	useURL := t.useURL
 	var url, path string
-	if t.auto {
+	if useURL {
 		url = t.urlEntry.Text
 		if url == "" {
-			t.statusLabel.SetText("Please enter a URL.")
+			t.setStatus("Please enter a URL.")
 			return
 		}
 	} else {
 		path = t.fileEntry.Text
 		if path == "" {
-			t.statusLabel.SetText("Please choose a file.")
+			t.setStatus("Please choose a file.")
 			return
 		}
 	}
@@ -325,7 +373,9 @@ func (t *listTab) startCheck() {
 	t.results = nil
 	t.table.Refresh()
 	t.table.Hide()
-	t.checkView.Show()
+	t.setStatus("")
+	t.messageLabel.SetText("")
+	t.statusView.Show()
 
 	ctx, cancel := context.WithCancel(context.Background())
 	t.cancel = cancel
@@ -372,8 +422,8 @@ func (t *listTab) startCheck() {
 		var proxies []core.Proxy
 		var source string
 
-		if t.auto {
-			fyne.Do(func() { t.statusLabel.SetText("Downloading proxy list…") })
+		if useURL {
+			fyne.Do(func() { t.setStatus("Downloading proxy list…") })
 			tmp, err := os.CreateTemp("", "mtproxy-list-*.txt")
 			if err != nil {
 				t.finishWithError(fmt.Errorf("can't create temp file: %w", err))
@@ -411,17 +461,20 @@ func (t *listTab) startCheck() {
 		if len(proxies) == 0 {
 			fyne.Do(func() {
 				t.resetRunning()
-				t.statusLabel.SetText(fmt.Sprintf("No usable proxies in %s.", source))
+				t.table.Hide()
+				t.statusView.Hide()
+				t.setStatus(fmt.Sprintf("No usable proxies in %s.", source))
 			})
 			return
 		}
 
 		fyne.Do(func() {
-			t.statusLabel.SetText(fmt.Sprintf("Checking %d proxies from %s…", len(proxies), source))
+			t.setStatus(fmt.Sprintf("Checking %d proxies from %s…", len(proxies), source))
 		})
 
+		lw := t.lightweight.Checked
 		opts := core.DefaultOptions()
-		opts.Lightweight = t.lightweight.Checked
+		opts.Lightweight = lw
 		resultsCh, st := core.Check(ctx, proxies, opts)
 
 		progressDone := make(chan struct{})
@@ -442,7 +495,7 @@ func (t *listTab) startCheck() {
 					working := st.Working.Load()
 					total := st.Total
 					fyne.Do(func() {
-						t.statusLabel.SetText(fmt.Sprintf(
+						t.setStatus(fmt.Sprintf(
 							"TCP: %d/%d (open %d) | MTProto: %d/%d | Working: %d",
 							tcp, total, alive, mt, alive, working,
 						))
@@ -466,30 +519,36 @@ func (t *listTab) startCheck() {
 
 		fyne.Do(func() {
 			t.resetRunning()
-			t.checkView.Hide()
 			t.results = collected
-			if len(collected) > 0 {
-				t.table.Show()
-			} else {
-				t.table.Hide()
-			}
 			t.selectedRows = map[int]bool{}
 			t.table.Refresh()
-			if len(collected) > 0 {
+
+			hasResults := len(collected) > 0
+			if hasResults {
+				t.table.Show()
+				t.statusView.Hide()
 				t.copyBtn.Enable()
 				t.saveBtn.Enable()
+			} else {
+				t.table.Hide()
+				t.statusView.Show()
+				t.copyBtn.Disable()
+				t.saveBtn.Disable()
 			}
+
 			switch {
+			case interrupted && hasResults:
+				t.messageLabel.SetText("")
+				t.setStatus(msgStoppedList(elapsed, len(collected)))
 			case interrupted:
-				t.statusLabel.SetText(fmt.Sprintf("⏹ Stopped after %s - %d working proxies.",
-					elapsed.Round(100*time.Millisecond), len(collected)))
-			case len(collected) == 0:
-				t.statusLabel.SetText(fmt.Sprintf("Finished in %s - no working proxies.",
-					elapsed.Round(100*time.Millisecond)))
+				t.setStatus("")
+				t.messageLabel.SetText(msgStoppedList(elapsed, 0))
+			case !hasResults:
+				t.setStatus("")
+				t.messageLabel.SetText(msgNoWorkingProxies(elapsed))
 			default:
-				t.statusLabel.SetText(fmt.Sprintf("Finished in %s - %d working proxies, fastest %s.",
-					elapsed.Round(100*time.Millisecond), len(collected),
-					collected[0].Latency.Round(time.Millisecond)))
+				t.messageLabel.SetText("")
+				t.setStatus(msgFinishedList(elapsed, len(collected), collected[0].Latency))
 			}
 		})
 	}()
@@ -506,27 +565,26 @@ func (t *listTab) resetRunning() {
 func (t *listTab) finishWithError(err error) {
 	fyne.Do(func() {
 		t.resetRunning()
-		t.checkView.Hide()
 		if len(t.results) > 0 {
 			t.table.Show()
+			t.statusView.Hide()
+			t.setStatus(fmt.Sprintf("❌ %v", err))
 		} else {
 			t.table.Hide()
+			t.statusView.Show()
+			t.messageLabel.SetText(fmt.Sprintf("❌ %v", err))
+			t.setStatus("")
 		}
-		t.statusLabel.SetText(err.Error())
 	})
 }
 
 func (t *listTab) finishCancelled(elapsed time.Duration) {
 	fyne.Do(func() {
 		t.resetRunning()
-		t.checkView.Hide()
-		if len(t.results) > 0 {
-			t.table.Show()
-		} else {
-			t.table.Hide()
-		}
-		t.statusLabel.SetText(fmt.Sprintf("⏹ Stopped after %s.",
-			elapsed.Round(100*time.Millisecond)))
+		t.table.Hide()
+		t.statusView.Show()
+		t.messageLabel.SetText(msgStopped(elapsed))
+		t.setStatus("")
 	})
 }
 
@@ -540,7 +598,7 @@ func (t *listTab) copyAll() {
 		sb.WriteString("\r\n")
 	}
 	fyne.CurrentApp().Clipboard().SetContent(sb.String())
-	t.statusLabel.SetText(fmt.Sprintf("Copied %d proxies to clipboard.", len(t.results)))
+	t.setStatus(fmt.Sprintf("Copied %d proxies to clipboard.", len(t.results)))
 }
 
 func (t *listTab) copySelected() {
@@ -562,7 +620,7 @@ func (t *listTab) copySelected() {
 		sb.WriteString("\r\n")
 	}
 	fyne.CurrentApp().Clipboard().SetContent(sb.String())
-	t.statusLabel.SetText(fmt.Sprintf("Copied %d proxies to clipboard.", len(rows)))
+	t.setStatus(fmt.Sprintf("Copied %d proxies to clipboard.", len(rows)))
 }
 
 func (t *listTab) save() {
@@ -576,11 +634,11 @@ func (t *listTab) save() {
 		defer func() { _ = wc.Close() }()
 		for _, r := range t.results {
 			if _, err := wc.Write([]byte(r.Proxy.Raw + "\n")); err != nil {
-				t.statusLabel.SetText(fmt.Sprintf("Save failed: %v", err))
+				t.setStatus(fmt.Sprintf("Save failed: %v", err))
 				return
 			}
 		}
-		t.statusLabel.SetText(fmt.Sprintf("Saved %d proxies to %s", len(t.results), wc.URI().Path()))
+		t.setStatus(fmt.Sprintf("Saved %d proxies to %s", len(t.results), wc.URI().Path()))
 	}, t.w)
 	fd.SetFileName("working_proxies.txt")
 	fd.Show()

@@ -23,19 +23,19 @@ func newSingleTab() fyne.CanvasObject {
 
 	lightweight := widget.NewCheck("Lightweight check (faster, less strict)", nil)
 
-	spinnerLabel := canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	spinnerLabel.TextSize = 28
+	spinnerLabel := canvas.NewText("", themedColor{theme.ColorNameForeground})
+	spinnerLabel.TextSize = 32
 	spinnerLabel.Alignment = fyne.TextAlignCenter
 
-	timerLabel := canvas.NewText("", theme.Color(theme.ColorNameForeground))
-	timerLabel.TextSize = 28
+	timerLabel := canvas.NewText("", themedColor{theme.ColorNameForeground})
+	timerLabel.TextSize = 32
 	timerLabel.Alignment = fyne.TextAlignCenter
 
-	resultLabel := widget.NewLabel("")
-	resultLabel.SizeName = theme.SizeNameHeadingText
-	resultLabel.TextStyle = fyne.TextStyle{Bold: true}
-	resultLabel.Wrapping = fyne.TextWrapWord
-	resultLabel.Alignment = fyne.TextAlignCenter
+	resultLabel := newStatusLabel()
+
+	spinnerView := container.NewCenter(container.NewHBox(spinnerLabel, timerLabel))
+	resultView := container.NewCenter(resultLabel)
+	statusStack := container.NewStack(spinnerView, resultView)
 
 	var checkBtn *widget.Button
 	var cancel context.CancelFunc
@@ -59,6 +59,8 @@ func newSingleTab() fyne.CanvasObject {
 			resultLabel.SetText(fmt.Sprintf("Invalid URL: %v", err))
 			return
 		}
+
+		lw := lightweight.Checked
 
 		ctx, cancelFn := context.WithCancel(context.Background())
 		cancel = cancelFn
@@ -104,7 +106,7 @@ func newSingleTab() fyne.CanvasObject {
 
 		go func() {
 			opts := core.DefaultOptions()
-			opts.Lightweight = lightweight.Checked
+			opts.Lightweight = lw
 
 			latency, ok := core.CheckOne(ctx, p, opts)
 			elapsed := time.Since(start)
@@ -122,33 +124,26 @@ func newSingleTab() fyne.CanvasObject {
 				checkBtn.Refresh()
 
 				if wasCancelled {
-					resultLabel.SetText(fmt.Sprintf("⏹ Stopped after %s",
-						elapsed.Round(100*time.Millisecond)))
+					resultLabel.SetText(msgStopped(elapsed))
 					return
 				}
 				if !ok {
-					resultLabel.SetText(fmt.Sprintf("❌ Not working (took %s)",
-						elapsed.Round(100*time.Millisecond)))
+					resultLabel.SetText(msgNotWorking(elapsed))
 					return
 				}
-				if lightweight.Checked {
-					resultLabel.SetText(fmt.Sprintf("✅ Working - handshake %s (total %s)",
-						latency.Round(time.Millisecond), elapsed.Round(100*time.Millisecond)))
-				} else {
-					resultLabel.SetText(fmt.Sprintf("✅ Working - median ping %s (total %s)",
-						latency.Round(time.Millisecond), elapsed.Round(100*time.Millisecond)))
-				}
+				resultLabel.SetText(msgWorking(lw, latency, elapsed))
 			})
 		}()
 	})
 	checkBtn.Importance = widget.HighImportance
 
-	return container.NewVBox(
+	top := container.NewVBox(
 		widget.NewLabelWithStyle("Single proxy check", fyne.TextAlignLeading, fyne.TextStyle{Bold: true}),
 		proxyEntry,
 		lightweight,
 		container.NewGridWithColumns(1, checkBtn),
-		container.NewCenter(container.NewHBox(spinnerLabel, timerLabel)),
-		resultLabel,
+		widget.NewSeparator(),
 	)
+
+	return container.NewBorder(top, nil, nil, nil, statusStack)
 }
