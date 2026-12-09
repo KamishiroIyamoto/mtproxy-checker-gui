@@ -600,7 +600,8 @@ jobs:
           fi
 
           VERSION="${TAG#v}"
-          SHA_DMG=$(sha256sum "dist/mtproxy-checker-gui_${VERSION}_darwin_universal.dmg" | cut -d' ' -f1)
+          SHA_AMD64=$(sha256sum "dist/mtproxy-checker-gui_${VERSION}_darwin_amd64.dmg" | cut -d' ' -f1)
+          SHA_ARM64=$(sha256sum "dist/mtproxy-checker-gui_${VERSION}_darwin_arm64.dmg" | cut -d' ' -f1)
 
           git clone "https://x-access-token:${TAP_TOKEN}@github.com/KamishiroIyamoto/homebrew-tap.git" tap
           cd tap
@@ -613,10 +614,13 @@ jobs:
           mkdir -p Casks
           cat > Casks/mtproxy-checker-gui.rb <<EOF
           cask "mtproxy-checker-gui" do
-            version "${VERSION}"
-            sha256 "${SHA_DMG}"
+            arch arm: "arm64", intel: "amd64"
 
-            url "https://github.com/KamishiroIyamoto/mtproxy-checker-gui/releases/download/${TAG}/mtproxy-checker-gui_#{version}_darwin_universal.dmg"
+            version "${VERSION}"
+            sha256 arm:   "${SHA_ARM64}",
+                   intel: "${SHA_AMD64}"
+
+            url "https://github.com/KamishiroIyamoto/mtproxy-checker-gui/releases/download/${TAG}/mtproxy-checker-gui_#{version}_darwin_#{arch}.dmg"
             name "MTProxy Checker GUI"
             desc "GUI for checking MTProto proxies"
             homepage "https://github.com/KamishiroIyamoto/mtproxy-checker-gui"
