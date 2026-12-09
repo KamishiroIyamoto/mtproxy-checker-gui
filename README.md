@@ -1,4 +1,6 @@
-[![Icon](./assets/icon-256.png)](https://github.com/KamishiroIyamoto/mtproxy-checker-gui)
+<div align="center" style="margin-bottom: 15px;">
+  <a href="https://github.com/KamishiroIyamoto/mtproxy-checker-gui"><img src="./assets/icon-256.png" width="256" height="auto"></a>
+</div>
 
 # MTProxy Checker GUI
 
@@ -176,7 +178,9 @@ Check every proxy from a URL or from a local file. Pick the source with the **UR
 
 **URL mode** (default):
 
-![Check list](./assets/Screenshot Default.jpg)
+<div align="center" style="margin-bottom: 15px;">
+  <img src="./assets/Screenshot%20Default.jpg" width="720" height="auto">
+</div>
 
 **File mode**:
 
@@ -189,7 +193,9 @@ Check every proxy from a URL or from a local file. Pick the source with the **UR
 
 Checks exactly one proxy.
 
-![Single proxy](./assets/Screenshot Single.jpg)
+<div align="center" style="margin-bottom: 15px;">
+  <img src="./assets/Screenshot%20Single.jpg" width="720" height="auto">
+</div>
 
 Paste a URL in any supported format, press **Check**, and wait for the result:
 
