@@ -11,11 +11,11 @@ vendor: KamishiroIyamoto
 homepage: https://github.com/KamishiroIyamoto/mtproxy-checker-gui
 license: MIT
 scripts:
-  postinstall: ./packaging/postinstall.sh
+  postinstall: ./packaging/linux/postinstall.sh
 contents:
   - src: ./mtproxy-checker-gui
     dst: /usr/bin/mtproxy-checker-gui
-  - src: ./packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+  - src: ./packaging/linux/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
     dst: /usr/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
   - src: ./assets/icon-16.png
     dst: /usr/share/icons/hicolor/16x16/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png

@@ -94,8 +94,8 @@ jobs:
           sudo apt update
           sudo apt install -y nfpm
 
-          nfpm package -f packaging/nfpm.yaml -p deb -t dist/
-          nfpm package -f packaging/nfpm.yaml -p rpm -t dist/
+          nfpm package -f packaging/linux/nfpm.yaml -p deb -t dist/
+          nfpm package -f packaging/linux/nfpm.yaml -p rpm -t dist/
 
           if [ "$ARCH" = "amd64" ]; then
             mv dist/mtproxy-checker-gui-${VERSION}-1.x86_64.rpm dist/mtproxy-checker-gui_${VERSION}_linux_amd64.rpm
@@ -130,10 +130,10 @@ jobs:
           APPDIR="$RUNNER_TEMP/mtproxy-checker-gui.AppDir"
           mkdir -p "$APPDIR/usr/bin" "$APPDIR/usr/share/icons/hicolor/256x256/apps"
           cp mtproxy-checker-gui "$APPDIR/usr/bin/"
-          cp packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop "$APPDIR/"
+          cp packaging/linux/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop "$APPDIR/"
           cp assets/icon-256.png "$APPDIR/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
 
-          cp packaging/AppRun "$APPDIR/AppRun"
+          cp packaging/linux/AppRun "$APPDIR/AppRun"
           chmod +x "$APPDIR/AppRun"
 
           "$APPIMAGETOOL_BIN" --no-appstream "$APPDIR" \
@@ -191,7 +191,7 @@ jobs:
           cp mtproxy-checker-gui "$APP_NAME/Contents/MacOS/"
           cp assets/icon-256.png "$APP_NAME/Contents/Resources/icon.png"
 
-          VERSION="${VERSION}" envsubst '${VERSION}' < packaging/Info.plist.tmpl > "$APP_NAME/Contents/Info.plist"
+          VERSION="${VERSION}" envsubst '${VERSION}' < packaging/darwin/Info.plist.tmpl > "$APP_NAME/Contents/Info.plist"
 
       - name: Build .dmg
         run: |
@@ -283,7 +283,7 @@ jobs:
 
           $env:MSIX_VERSION = $MSIX_VERSION
           $env:MSIX_ARCH = "${{ matrix.msix_arch }}"
-          (Get-Content packaging/AppxManifest.xml.tmpl) -replace '\$\{MSIX_VERSION\}', $MSIX_VERSION -replace '\$\{MSIX_ARCH\}', "${{ matrix.msix_arch }}" |
+          (Get-Content packaging/windows/AppxManifest.xml.tmpl) -replace '\$\{MSIX_VERSION\}', $MSIX_VERSION -replace '\$\{MSIX_ARCH\}', "${{ matrix.msix_arch }}" |
             Out-File -Encoding UTF8 "$pkgDir\AppxManifest.xml"
 
           $makeappx = (Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" -ErrorAction SilentlyContinue |
@@ -420,7 +420,7 @@ jobs:
 
           mkdir -p flatpak/share/metainfo flatpak/share/icons/hicolor/256x256/apps
           envsubst '${VERSION} ${DATE_ISO} ${RELEASE_URL}' \
-            < packaging/metainfo.xml.tmpl \
+            < packaging/linux/flatpak/metainfo.xml.tmpl \
             > "flatpak/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml"
           install -m 644 assets/icon-256.png \
             "flatpak/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png"
@@ -474,10 +474,10 @@ jobs:
         run: |
           set -euo pipefail
           VERSION="${TAG#v}"
-          MANIFEST="packaging/flatpak/io.github.KamishiroIyamoto.mtproxy-checker-gui.yml"
+          MANIFEST="packaging/linux/flatpak/io.github.KamishiroIyamoto.mtproxy-checker-gui.yml"
 
           cp "src/mtproxy-checker-gui-${VERSION}-vendored.tar.gz" \
-             packaging/flatpak/mtproxy-checker-gui-vendored.tar.gz
+             packaging/linux/flatpak/mtproxy-checker-gui-vendored.tar.gz
 
           flatpak-builder --user --force-clean --disable-rofiles-fuse \
             --install-deps-from=flathub \

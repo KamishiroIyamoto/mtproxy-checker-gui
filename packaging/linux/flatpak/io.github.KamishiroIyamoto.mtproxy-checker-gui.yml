@@ -24,7 +24,7 @@ modules:
       - go build -trimpath -ldflags "-s -w -X main.version=$(cat VERSION)" -o mtproxy-checker-gui .
       - install -Dm755 mtproxy-checker-gui /app/bin/mtproxy-checker-gui
       - install -Dm644 assets/icon-256.png /app/share/icons/hicolor/256x256/apps/io.github.KamishiroIyamoto.mtproxy-checker-gui.png
-      - install -Dm644 packaging/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop /app/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
+      - install -Dm644 packaging/linux/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop /app/share/applications/io.github.KamishiroIyamoto.mtproxy-checker-gui.desktop
       - install -Dm644 flatpak/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml /app/share/metainfo/io.github.KamishiroIyamoto.mtproxy-checker-gui.metainfo.xml
     sources:
       - type: archive
