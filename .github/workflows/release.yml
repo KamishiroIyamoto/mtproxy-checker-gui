@@ -99,8 +99,10 @@ jobs:
 
           if [ "$ARCH" = "amd64" ]; then
             mv dist/mtproxy-checker-gui-${VERSION}-1.x86_64.rpm dist/mtproxy-checker-gui_${VERSION}_linux_amd64.rpm
+            mv dist/mtproxy-checker-gui-${VERSION}_amd64.deb dist/mtproxy-checker-gui_${VERSION}_linux_amd64.deb
           else
             mv dist/mtproxy-checker-gui-${VERSION}-1.aarch64.rpm dist/mtproxy-checker-gui_${VERSION}_linux_arm64.rpm
+            mv dist/mtproxy-checker-gui-${VERSION}_arm64.deb dist/mtproxy-checker-gui_${VERSION}_linux_arm64.deb
           fi
 
       - name: Package .tar.gz

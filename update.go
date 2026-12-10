@@ -7,6 +7,7 @@ import (
 	"io"
 	"net/http"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -46,6 +47,12 @@ type updateInfo struct {
 	Version string
 	Method  installMethod
 	Asset   *ghAsset
+}
+
+type upgradeCmd struct {
+	Run      string
+	Copy     string
+	Elevated bool
 }
 
 func startUpdateCheck(currentVersion string) <-chan *updateInfo {
@@ -308,6 +315,73 @@ func downloadAsset(url, name string) (string, error) {
 		return "", err
 	}
 	return dest, nil
+}
+
+func upgradeCommand(method installMethod, path string) upgradeCmd {
+	quoted := shellQuote(path)
+
+	switch method {
+	case methodDeb:
+		return upgradeCmd{
+			Run:      "apt-get install -y " + quoted,
+			Copy:     "sudo apt install " + quoted,
+			Elevated: true,
+		}
+	case methodRPM:
+		if _, err := exec.LookPath("dnf"); err == nil {
+			return upgradeCmd{
+				Run:      "dnf install -y " + quoted,
+				Copy:     "sudo dnf install " + quoted,
+				Elevated: true,
+			}
+		}
+		if _, err := exec.LookPath("zypper"); err == nil {
+			return upgradeCmd{
+				Run:      "zypper --non-interactive install " + quoted,
+				Copy:     "sudo zypper install " + quoted,
+				Elevated: true,
+			}
+		}
+		return upgradeCmd{
+			Run:      "dnf install -y " + quoted,
+			Copy:     "sudo dnf install " + quoted,
+			Elevated: true,
+		}
+	case methodFlatpak:
+		return upgradeCmd{
+			Run:  "flatpak install --user --reinstall -y " + quoted,
+			Copy: "flatpak install --user --reinstall " + quoted,
+		}
+	case methodDMG:
+		return upgradeCmd{
+			Run:  "open " + quoted,
+			Copy: "open " + quoted,
+		}
+	case methodMSIX:
+		ps := "Add-AppxPackage -Path '" + strings.ReplaceAll(path, `'`, "") + `'`
+		return upgradeCmd{
+			Run:  `powershell -NoProfile -ExecutionPolicy Bypass -Command "` + ps + `"`,
+			Copy: `powershell -NoProfile -Command "` + ps + `"`,
+		}
+	case methodWindowsZip:
+		return upgradeCmd{
+			Run:  "explorer " + winQuote(filepath.Dir(path)),
+			Copy: "explorer " + winQuote(filepath.Dir(path)),
+		}
+	default:
+		return upgradeCmd{}
+	}
+}
+
+func shellQuote(s string) string {
+	if runtime.GOOS == "windows" {
+		return winQuote(s)
+	}
+	return `'` + strings.ReplaceAll(s, `'`, `'\''`) + `'`
+}
+
+func winQuote(s string) string {
+	return `"` + strings.ReplaceAll(s, `"`, "") + `"`
 }
 
 func installInstructions(method installMethod, path string) string {
