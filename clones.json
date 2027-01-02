@@ -1,0 +1,18 @@
+{
+  "badge": "37 (7d) \u2022 458 (all-time)",
+  "last7": 37,
+  "last7_short": "37",
+  "metric": "clones",
+  "repo": "KamishiroIyamoto/mtproxy-checker-gui",
+  "schema": 1,
+  "since": "2026-11-26",
+  "total": 458,
+  "total_short": "458",
+  "updated": "2027-01-02",
+  "window": {
+    "count": 129,
+    "days": 14,
+    "uniques": 47
+  },
+  "window_short": "129"
+}
